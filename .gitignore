@@ -1,0 +1,15 @@
+# Secret API keys & local config (NEVER commit)
+config.js
+.env
+.env.*
+
+# Backups & archives
+_backup*/
+*.backup.*
+*.bak
+*.zip
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SAVER — Emergency Response System</title>
+  <meta name="description" content="AI-powered ambulance dispatch system with real-time voice recognition, route optimisation, and smart traffic light synchronisation.">
+  <link rel="stylesheet" href="style.css?v=20261223d">
+</head>
+<body>
+
+<!-- ═══════════════════════════════════
+     HEADER / PHASE NAV
+════════════════════════════════════ -->
+<header id="app-header">
+  <div class="logo">
+    S.A.V.E.R
+  </div>
+  <nav class="phase-nav" id="phase-nav">
+    <div class="phase-tab active" id="tab-1" onclick="AppController.goToPhase(1)">
+      <span class="tab-num">1</span> Emergency Call
+    </div>
+    <div class="phase-tab" id="tab-2" onclick="AppController.goToPhase(2)">
+      <span class="tab-num">2</span> Route Optimisation
+    </div>
+    <div class="phase-tab" id="tab-3" onclick="AppController.goToPhase(3)">
+      <span class="tab-num">3</span> Traffic Sync
+    </div>
+  </nav>
+  <div style="display:flex; align-items:center; gap:16px;">
+    <button id="btn-global-reset" style="padding: 6px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); cursor: pointer; color: var(--text-main); font-weight: 500; font-size: 0.8rem;">⟲ Reset Demo</button>
+    <div class="sys-status">
+      <div class="sys-dot"></div>
+      SYSTEM ONLINE
+    </div>
+  </div>
+</header>
+
+
+<!-- ═══════════════════════════════════
+     PHASE 1 — Emergency Call Center
+════════════════════════════════════ -->
+<section id="phase-1" class="phase">
+  <div class="phase-hero">
+    <h1 class="phase-title">Emergency Response Dispatcher</h1>
+  </div>
+
+  <div class="content-grid">
+
+    <!-- Left: Call Interface -->
+    <div class="call-panel">
+
+      <!-- Idle state: incoming call -->
+      <div id="state-idle">
+        <div class="incoming-call-anim glass-card glow-red" style="text-align:center;padding:24px 16px;">
+          <div class="incoming-label">INCOMING EMERGENCY CALL</div>
+          <div class="caller-id">+601X-XXX XXXX</div>
+          <div class="caller-sub" style="margin-bottom:12px;">Public Emergency Line · 999</div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:14px;font-size:0.75rem;color:var(--white60);">
+            <span>Language:</span>
+            <select id="voice-lang-select" style="background:var(--bg3);color:var(--text-main);border:1px solid var(--border2);border-radius:6px;padding:4px 8px;font-size:0.75rem;font-weight:500;cursor:pointer;">
+              <option value="en-MY" selected>English (MY)</option>
+              <option value="ms-MY">Bahasa Melayu / Mixed</option>
+            </select>
+          </div>
+          <button class="btn-answer" id="btn-answer">
+            Answer Emergency Call
+          </button>
+        </div>
+        <div class="scenario-panel glass-card glow-cyan" style="margin-top: 12px; padding: 16px;">
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <textarea id="custom-scenario-text" style="width: 100%; height: 64px; padding: 10px; border-radius: 8px; border: 1px solid var(--orange30); background: var(--bg3); color: var(--text-main); font-family: inherit; font-size: 0.85rem; line-height: 1.4; resize: none;" placeholder="Emergency Manual Input"></textarea>
+            <button class="btn-scenario" style="background: rgba(160,99,53,0.12); border-color: var(--orange30); color: var(--orange); text-align: center;" onclick="Phase1Controller.playCustomScenario()">RUN</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active call state -->
+      <div id="state-active" class="hidden">
+        <div class="call-active-panel">
+          <div class="call-status-row">
+            <div class="call-live-badge"><span class="call-live-dot"></span>LIVE CALL</div>
+            <div class="call-timer" id="call-timer">00:00</div>
+          </div>
+          <div class="mic-section">
+            <div class="mic-label">LISTENING — SPEAK NOW</div>
+          </div>
+          <div class="waveform-container" id="waveform"></div>
+          <button class="btn-end-call" id="btn-end-call">
+            End Call &amp; Process
+          </button>
+        </div>
+      </div>
+
+      <!-- Ended state -->
+      <div id="state-ended" class="hidden">
+        <div class="call-ended-state glass-card">
+          <div style="font-weight:700;font-size:1rem;margin-bottom:4px;">Call Processed</div>
+          <div class="call-ended-label">AI extraction complete. Dispatch ready.</div>
+        </div>
+      </div>
+
+      <!-- Speech API not supported / fallback -->
+      <div id="state-fallback" class="hidden">
+        <div class="speech-error-box glass-card">
+          <div style="font-weight:700;margin-bottom:6px;">Microphone Unavailable</div>
+          <div id="speech-error-msg" style="font-size:0.78rem;margin-bottom:8px;">
+            Your browser does not support Web Speech API, or microphone access was denied.<br>
+            Please use Chrome/Edge and allow microphone permission.
+          </div>
+          <div style="font-size:0.8rem;color:var(--white80);margin-bottom:6px;">Demo Mode — Type a scenario:</div>
+          <textarea class="speech-fallback-input" id="fallback-input"
+            placeholder="e.g. There's been an accident near KLCC. The victim is unconscious and bleeding. Please send help."></textarea>
+          <button class="btn-fallback-process" id="btn-fallback-process">Process Text</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Center: Transcript -->
+    <div class="transcript-panel">
+      <div class="glass-card" style="flex:1;">
+        <div class="panel-title">AI Live Transcription</div>
+        <div class="transcript-box" id="transcript-box">
+          <div class="transcript-placeholder" id="transcript-placeholder">
+            <div>
+              <div>Waiting for incoming call...</div>
+              <div style="font-size:0.75rem;margin-top:4px;color:var(--white40);">Words will appear here as you speak</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ai-status-bar glass-card" id="ai-status-bar">
+        <span class="ai-status-text" id="ai-status-text">Awaiting call...</span>
+        <span class="ai-dots" id="ai-dots" style="display:none">
+          <span>.</span><span>.</span><span>.</span>
+        </span>
+      </div>
+      
+      <!-- Emergency Level Selection (Visual Only) -->
+      <div class="glass-card" style="margin-top: 12px; padding: 12px;">
+        <div style="font-size: 0.75rem; font-weight: 600; color: var(--white80); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;">Emergency Level</div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn-scenario em-btn" style="flex:1; background:var(--bg3); border-color:var(--border); color:var(--text-main); font-size:0.8rem; padding:8px; transition: 0.2s;" onclick="document.querySelectorAll('.em-btn').forEach(b=>{b.style.borderColor='var(--border)'; b.style.color='var(--text-main)'; b.style.fontWeight='normal';}); this.style.borderColor='var(--red)'; this.style.color='var(--red)'; this.style.fontWeight='600';">Level 1 (Critical)</button>
+          <button class="btn-scenario em-btn" style="flex:1; background:var(--bg3); border-color:var(--border); color:var(--text-main); font-size:0.8rem; padding:8px; transition: 0.2s;" onclick="document.querySelectorAll('.em-btn').forEach(b=>{b.style.borderColor='var(--border)'; b.style.color='var(--text-main)'; b.style.fontWeight='normal';}); this.style.borderColor='var(--yellow)'; this.style.color='var(--yellow)'; this.style.fontWeight='600';">Level 2 (Urgent)</button>
+          <button class="btn-scenario em-btn" style="flex:1; background:var(--bg3); border-color:var(--border); color:var(--text-main); font-size:0.8rem; padding:8px; transition: 0.2s;" onclick="document.querySelectorAll('.em-btn').forEach(b=>{b.style.borderColor='var(--border)'; b.style.color='var(--text-main)'; b.style.fontWeight='normal';}); this.style.borderColor='var(--green)'; this.style.color='var(--green)'; this.style.fontWeight='600';">Level 3 (Routine)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Extraction panel -->
+    <div class="extraction-panel" id="extraction-panel">
+
+      <div class="glass-card" id="disambiguation-panel" style="display:none; margin-bottom:12px; border: 1px solid var(--orange);">
+        <div class="panel-title" style="color:var(--orange);">Did you mean?</div>
+        <div style="font-size:0.8rem; color:var(--text-sub); margin-bottom:8px;">Select a location to confirm:</div>
+        <div id="disambiguation-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+
+      <div class="glass-card">
+        <div class="panel-title">AI Data Extraction</div>
+
+        <div class="ext-field" id="ext-location-row" style="display:none">
+          <div class="ext-label">Location Detected</div>
+          <div class="ext-value cyan" id="ext-location">—</div>
+        </div>
+
+        <div class="ext-field" id="ext-conditions-row" style="display:none">
+          <div class="ext-label">Conditions</div>
+          <div id="ext-conditions"></div>
+        </div>
+
+        <div class="ext-field" id="ext-firstaid-row" style="display:none; margin-top: 10px;">
+          <div class="ext-label" style="color: var(--cyan);">AI First Aid Recommendation</div>
+          <div id="ext-firstaid"></div>
+        </div>
+
+        <div class="ext-field" id="ext-hospital-row" style="display:none">
+          <div class="ext-label">Nearest Hospital</div>
+          <div id="hospital-selection-container" style="display:none; flex-direction:column; gap:6px; margin-top:8px;"></div>
+          <div id="hospital-selected-container">
+            <div class="ext-value green" id="ext-hospital">—</div>
+            <div class="ext-sub" id="ext-distance">—</div>
+          </div>
+        </div>
+
+        <div class="ext-field" id="ext-unit-row" style="display:none">
+          <div class="ext-label">Ambulance Unit</div>
+          <div class="ext-value" id="ext-unit">—</div>
+          <div class="ext-sub" id="ext-phone">—</div>
+        </div>
+
+        <div class="ext-field" id="ext-time-row" style="display:none">
+          <div class="ext-label">Timestamp</div>
+          <div class="ext-value" id="ext-time">—</div>
+        </div>
+
+        <div id="ext-no-data" style="color:var(--white40);font-size:0.82rem;text-align:center;padding:20px 0;">
+          Data will appear as you speak...
+        </div>
+      </div>
+
+      <button class="btn-dispatch hidden" id="btn-dispatch">
+        DISPATCH AMBULANCE
+      </button>
+    </div>
+
+  </div><!-- end content-grid -->
+
+  <!-- Dispatch overlay -->
+  <div class="dispatch-banner hidden" id="dispatch-banner">
+    <div class="dispatch-banner-title">DISPATCH INITIATED</div>
+    <div class="dispatch-banner-sub" id="dispatch-banner-sub">Calculating optimal route...</div>
+    <div class="dispatch-progress"><div class="dispatch-progress-fill"></div></div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════
+     PHASE 2 — Route Optimisation
+════════════════════════════════════ -->
+<section id="phase-2" class="phase hidden">
+  <div class="phase-hero">
+    <h2 class="phase-title">AI Route Analysis</h2>
+  </div>
+
+  <div class="content-grid">
+
+    <!-- Map Canvas -->
+    <div class="map-wrapper">
+      <!-- Left: Map Area -->
+      <div class="map-container glass-card" style="padding:4px; position:relative;">
+        <div id="route-map" class="map-canvas" style="height: 70vh; min-height: 700px; border-radius:12px; overflow:hidden; background:#EAE6DF;"></div>
+        <div id="p2-map-loading" class="map-loading-overlay hidden">
+          <div class="map-spinner"></div>
+          <div>Calculating optimal routes &amp; response zones...</div>
+        </div>
+      </div>
+      <div class="map-legend">
+        <div class="map-legend-title">LIVE TRAFFIC</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#FF3B30"></div> Heavy Congestion</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#FFCC00"></div> Moderate Traffic</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#34C759"></div> Clear Road</div>
+        <div class="map-legend-title" style="margin-top:10px;">RESPONSE ZONES</div>
+        <div class="legend-row"><div class="legend-dot" style="background:rgba(52,199,89,0.55);border:1px solid #34C759;"></div> ≤ 5 min Reach</div>
+        <div class="legend-row"><div class="legend-dot" style="background:rgba(255,204,0,0.45);border:1px solid #FFCC00;"></div> ≤ 10 min Reach</div>
+        <button id="btn-toggle-iso" onclick="Phase2Controller.toggleIsochrones()" style="margin-top:8px;width:100%;padding:5px 8px;font-size:0.7rem;border-radius:6px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.14);color:#ffffff;cursor:pointer;font-weight:500;">Hide Zones</button>
+      </div>
+    </div>
+
+    <!-- Route Analysis Panel -->
+    <div class="route-panel">
+      <div class="glass-card">
+        <div class="panel-title">🛣️ Route Comparison</div>
+
+        <!-- Route A -->
+        <div class="route-card hidden" id="route-card-a" style="margin-bottom:10px;" onclick="Phase2Controller.selectRoute('a')">
+          <div class="route-card-header">
+            <div class="route-badge red">A</div>
+            <div>
+              <div class="route-name" id="route-a-name">Route A</div>
+              <div class="route-stats">
+                <span class="route-stat" id="route-a-dist">8.2 km</span>
+                <span class="route-stat">·</span>
+                <span class="route-stat" id="route-a-eta">~14 min</span>
+              </div>
+            </div>
+          </div>
+          <div class="route-status-badge high">● EMERGENCY BACKUP — LONGEST</div>
+        </div>
+
+        <!-- Route B -->
+        <div class="route-card hidden" id="route-card-b" style="margin-bottom:10px;" onclick="Phase2Controller.selectRoute('b')">
+          <div class="route-card-header">
+            <div class="route-badge yellow">B</div>
+            <div>
+              <div class="route-name" id="route-b-name">Route B</div>
+              <div class="route-stats">
+                <span class="route-stat" id="route-b-dist">5.7 km</span>
+                <span class="route-stat">·</span>
+                <span class="route-stat" id="route-b-eta">~9 min</span>
+              </div>
+            </div>
+          </div>
+          <div class="route-status-badge moderate">● MODERATE — ALTERNATIVE</div>
+        </div>
+
+        <!-- Route C -->
+        <div class="route-card hidden selected optimal" id="route-card-c" onclick="Phase2Controller.selectRoute('c')">
+          <div class="route-card-header">
+            <div class="route-badge green">C</div>
+            <div>
+              <div class="route-name" id="route-c-name">Route C ✓</div>
+              <div class="route-stats">
+                <span class="route-stat" id="route-c-dist">3.1 km</span>
+                <span class="route-stat">·</span>
+                <span class="route-stat" id="route-c-eta">~4 min</span>
+              </div>
+            </div>
+          </div>
+          <div class="route-status-badge optimal">★ OPTIMAL — SHORTEST</div>
+        </div>
+      </div>
+
+      <!-- AI Analysis -->
+      <div class="ai-box hidden" id="ai-analysis-box">
+        <div class="ai-box-title">🤖 AI Analysis</div>
+        <div class="ai-row">
+          <span class="ai-row-label">Traffic Congestion</span>
+          <span class="ai-row-val green" id="ai-traffic-val">LOW — Clear</span>
+        </div>
+        <div class="ai-row">
+          <span class="ai-row-label">Traffic Lights</span>
+          <span class="ai-row-val cyan" id="ai-lights-val">4 Intersections</span>
+        </div>
+        <div class="ai-row">
+          <span class="ai-row-label">Clearance ETA</span>
+          <span class="ai-row-val cyan" id="ai-eta-val">~2.5 min</span>
+        </div>
+        <div class="ai-row">
+          <span class="ai-row-label">Golden-Time Zone</span>
+          <span class="ai-row-val cyan" id="ai-iso-val">Calculating...</span>
+        </div>
+        <div class="ai-row">
+          <span class="ai-row-label">Road Type</span>
+          <span class="ai-row-val" style="color:var(--text-main);" id="ai-road-val">Urban Arterial</span>
+        </div>
+        <div class="ai-row">
+          <span class="ai-row-label">Traffic Sync</span>
+          <span class="ai-row-val green">READY ✓</span>
+        </div>
+      </div>
+
+      <button class="btn-confirm hidden" id="btn-confirm-route">
+        ✅ Confirm &amp; Sync Traffic Lights
+      </button>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════
+     PHASE 3 — Traffic Light Sync
+════════════════════════════════════ -->
+<section id="phase-3" class="phase hidden">
+  <div class="phase-hero">
+    <h2 class="phase-title">Traffic Light Synchronisation</h2>
+  </div>
+
+  <div class="content-grid">
+
+    <!-- Map Canvas (Phase 3) -->
+    <div class="map-wrapper glass-card" style="position:relative; padding:4px;">
+      <div id="sync-map" class="map-canvas" style="height: 70vh; min-height: 700px; border-radius:12px; overflow:hidden; background:#EAE6DF;"></div>
+    </div>
+
+    <!-- Live Dashboard -->
+    <div class="dashboard">
+
+      <div class="dash-metric glass-card">
+        <div class="dash-metric-label">Ambulance Status</div>
+        <div class="dash-metric-value cyan" id="dash-status">EN ROUTE 🚨</div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="dash-metric glass-card">
+          <div class="dash-metric-label">Speed</div>
+          <div class="dash-metric-value" style="color:var(--text-main);" id="dash-speed">72 km/h</div>
+        </div>
+        <div class="dash-metric glass-card">
+          <div class="dash-metric-label">ETA</div>
+          <div class="dash-metric-value orange" id="dash-eta">04:00</div>
+        </div>
+      </div>
+
+      <div class="dash-metric glass-card">
+        <div class="dash-metric-label">Distance Remaining</div>
+        <div class="dash-metric-value" style="font-size:1.4rem;color:var(--white80);" id="dash-dist">3.1 km</div>
+        <div class="dash-metric-sub" id="dash-dest">To accident site</div>
+      </div>
+
+      <!-- Traffic Light Status -->
+      <div class="tl-panel glass-card">
+        <div class="panel-title">🚦 Traffic Light Sync</div>
+
+        <div class="tl-item" id="tl-item-1">
+          <div class="tl-lights">
+            <div class="tl-light" id="tl1-r"></div>
+            <div class="tl-light" id="tl1-y"></div>
+            <div class="tl-light" id="tl1-g"></div>
+          </div>
+          <div class="tl-info">
+            <div class="tl-name">Junction 1 — Intersection A</div>
+            <div class="tl-status-text" id="tl1-status">Waiting</div>
+          </div>
+        </div>
+
+        <div class="tl-item" id="tl-item-2">
+          <div class="tl-lights">
+            <div class="tl-light" id="tl2-r"></div>
+            <div class="tl-light" id="tl2-y"></div>
+            <div class="tl-light" id="tl2-g"></div>
+          </div>
+          <div class="tl-info">
+            <div class="tl-name">Junction 2 — Intersection B</div>
+            <div class="tl-status-text" id="tl2-status">Waiting</div>
+          </div>
+        </div>
+
+        <div class="tl-item" id="tl-item-3">
+          <div class="tl-lights">
+            <div class="tl-light" id="tl3-r"></div>
+            <div class="tl-light" id="tl3-y"></div>
+            <div class="tl-light" id="tl3-g"></div>
+          </div>
+          <div class="tl-info">
+            <div class="tl-name">Junction 3 — Intersection C</div>
+            <div class="tl-status-text" id="tl3-status">Waiting</div>
+          </div>
+        </div>
+
+        <div class="tl-item" id="tl-item-4">
+          <div class="tl-lights">
+            <div class="tl-light" id="tl4-r"></div>
+            <div class="tl-light" id="tl4-y"></div>
+            <div class="tl-light" id="tl4-g"></div>
+          </div>
+          <div class="tl-info">
+            <div class="tl-name">Junction 4 — Intersection D</div>
+            <div class="tl-status-text" id="tl4-status">Waiting</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Arrival Panel (hidden until arrived) -->
+      <div class="arrival-panel hidden" id="arrival-panel">
+        <div class="arrival-title">ARRIVED AT SCENE</div>
+        <div class="arrival-sub" id="arrival-time">All 4 lights synced ✓</div>
+        <button class="btn-replay" id="btn-replay">Replay Full Demo</button>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+
+<!-- Scripts (order matters) -->
+<script src="https://unpkg.com/compromise"></script>
+<script src="config.js"></script>
+<script>
+  (function () {
+    var key = window.SAVER_CONFIG && window.SAVER_CONFIG.GOOGLE_MAPS_API_KEY;
+    if (key && key !== 'YOUR_GOOGLE_MAPS_API_KEY_HERE') {
+      document.write('<script src="https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&libraries=geometry,places"><\/script>');
+    } else {
+      console.warn('Google Maps API key missing. Copy config.example.js to config.js and add your key.');
+    }
+  })();
+</script>
+<script src="hospitals.js?v=20261223f"></script>
+<script src="app.js?v=20261223f"></script>
+<script src="phase1.js?v=20261223f"></script>
+<script src="phase2.js?v=20261223d"></script>
+<script src="phase3.js?v=20261223d"></script>
+
+</body>
+</html>
